@@ -1,0 +1,24 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title SOLID Points Platform - C1 Context Diagram
+
+Person(developer, "Developer", "Writes articles about SOLID principles, submits merge requests, and earns points.")
+Person(reviewer, "Reviewer", "Reviews merge requests and awards points to developers.")
+Person(admin, "Administrator", "Manages users, point rules, and platform configuration.")
+
+System(solidPoints, "SOLID Points Platform", "Tracks and rewards developers for writing SOLID-related articles and having their merge requests reviewed.")
+
+System_Ext(gitPlatform, "Git Platform", "Hosts repositories and merge requests (e.g. GitHub / GitLab).")
+System_Ext(authProvider, "Identity Provider", "Handles authentication via OAuth 2.0 / OpenID Connect (e.g. Google, GitHub).")
+System_Ext(emailService, "Email Service", "Sends notifications about point awards, reviews, and badges.")
+
+Rel(developer, solidPoints, "Logs in, submits articles, views points & leaderboard")
+Rel(reviewer, solidPoints, "Reviews merge requests, awards review points")
+Rel(admin, solidPoints, "Manages users, configures point rules")
+
+Rel(solidPoints, gitPlatform, "Fetches merge requests and review events", "REST / Webhooks")
+Rel(solidPoints, authProvider, "Authenticates users", "OAuth 2.0 / OIDC")
+Rel(solidPoints, emailService, "Sends email notifications", "SMTP / API")
+
+@enduml

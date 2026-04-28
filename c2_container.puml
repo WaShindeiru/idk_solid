@@ -1,0 +1,70 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title SOLID Points Platform - C2 Container Diagram
+
+Person(developer, "Developer", "Writes articles, submits MRs, views points.")
+Person(reviewer, "Reviewer", "Reviews MRs and awards points.")
+Person(admin, "Administrator", "Manages users and configuration.")
+
+System_Ext(gitPlatform, "Git Platform", "Hosts repositories and merge requests.")
+System_Ext(authProvider, "Identity Provider", "OAuth 2.0 / OIDC provider.")
+System_Ext(emailService, "Email Service", "Delivers email notifications.")
+
+System_Boundary(solidPoints, "SOLID Points Platform") {
+
+    Container(webApp, "Web Application", "React / TypeScript", "Single-page app — leaderboard, article editor, MR list, user dashboard.")
+
+    Container(apiGateway, "API Gateway", "Nginx / Spring Cloud Gateway", "Routes requests, enforces rate limiting and JWT validation.")
+
+    Container(authService, "Auth Service", "Java / Spring Security", "Issues and validates JWT tokens; delegates identity verification to the OAuth provider.")
+
+    Container(articleService, "Article Service", "Java / Spring Boot", "Manages creation, storage, and review of SOLID articles. Awards points on article approval.")
+
+    Container(mrService, "MR Integration Service", "Java / Spring Boot", "Polls / receives webhooks from the Git Platform. Tracks open MRs and triggers point awards on approved reviews.")
+
+    Container(pointsService, "Points Service", "Java / Spring Boot", "Central ledger for all point transactions. Computes leaderboard rankings and user balances.")
+
+    Container(notificationService, "Notification Service", "Java / Spring Boot", "Listens to internal events and dispatches emails via the external Email Service.")
+
+    ContainerDb(mainDb, "Main Database", "PostgreSQL", "Stores users, articles, MR metadata, point transactions, and badges.")
+
+    ContainerDb(cacheDb, "Cache", "Redis", "Caches leaderboard data, sessions, and frequently-read queries.")
+
+    Container(eventBus, "Event Bus", "RabbitMQ / Kafka", "Decouples services via async events (PointsAwarded, ArticleApproved, ReviewCompleted, etc.).")
+}
+
+' External actors → Web App
+Rel(developer, webApp, "Uses", "HTTPS")
+Rel(reviewer, webApp, "Uses", "HTTPS")
+Rel(admin, webApp, "Uses", "HTTPS")
+
+' Web App → API Gateway
+Rel(webApp, apiGateway, "API calls", "HTTPS / REST")
+
+' API Gateway → Services
+Rel(apiGateway, authService, "Authenticate / validate token", "HTTP")
+Rel(apiGateway, articleService, "Article CRUD & review actions", "HTTP")
+Rel(apiGateway, mrService, "MR list & review events", "HTTP")
+Rel(apiGateway, pointsService, "Query points & leaderboard", "HTTP")
+
+' Services → DB / Cache
+Rel(authService, mainDb, "Read/write users & sessions", "SQL")
+Rel(articleService, mainDb, "Read/write articles", "SQL")
+Rel(mrService, mainDb, "Read/write MR & review records", "SQL")
+Rel(pointsService, mainDb, "Read/write point ledger", "SQL")
+Rel(pointsService, cacheDb, "Cache leaderboard", "Redis protocol")
+Rel(authService, cacheDb, "Store refresh tokens", "Redis protocol")
+
+' Services → Event Bus
+Rel(articleService, eventBus, "Publishes ArticleApproved", "AMQP")
+Rel(mrService, eventBus, "Publishes ReviewCompleted", "AMQP")
+Rel(pointsService, eventBus, "Publishes PointsAwarded", "AMQP")
+Rel(notificationService, eventBus, "Subscribes to events", "AMQP")
+
+' External integrations
+Rel(authService, authProvider, "Validate OAuth token", "HTTPS / OIDC")
+Rel(mrService, gitPlatform, "Fetch MRs & receive webhooks", "HTTPS / REST")
+Rel(notificationService, emailService, "Send emails", "HTTPS / SMTP")
+
+@enduml
